@@ -77,10 +77,10 @@ export function RemindersAsk() {
           ) : (
             <>
               <div className="ob-actions">
+                <p className="ob-hint">We’ll remind you at {times}. You can change the times anytime.</p>
                 <button className="btn btn-primary" type="button" onClick={yes}>Send me reminders</button>
                 <button className="btn btn-quiet" type="button" onClick={() => { toast('No problem. We’ll still remind you inside the app.'); void finish(false) }}>Not now</button>
               </div>
-              <p className="ob-times">We’ll remind you at {times}. You can change the times anytime.</p>
             </>
           )}
         </div>
