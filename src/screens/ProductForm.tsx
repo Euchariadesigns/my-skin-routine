@@ -1,12 +1,14 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { Icon } from '../components/Icon'
+import { NameFromPhoto, useNameReader } from '../components/NameFromPhoto'
 import { ProductPic } from '../components/ProductPic'
 import { useToast } from '../components/Toast'
 import { addProduct, deleteProduct, updateProduct } from '../domain/actions'
 import type { Product } from '../domain/types'
 import { useProducts } from '../hooks/data'
 import { processPhoto } from '../lib/photo'
+import { warmUpReader } from '../lib/readName'
 
 const CATEGORIES = ['Cleanser', 'Moisturizer', 'Treatment', 'Sunscreen', 'Other']
 
@@ -30,6 +32,7 @@ function ProductFormInner({ product }: { product?: Product }) {
   const navigate = useNavigate()
   const toast = useToast()
   const [name, setName] = useState(product?.name ?? '')
+  const nameReader = useNameReader(name, setName)
   const [category, setCategory] = useState(product?.category ?? '')
   const [note, setNote] = useState(product?.note ?? '')
   const [photo, setPhoto] = useState<{ blob: Blob; cutout: boolean } | undefined>(product?.photo ? { blob: product.photo, cutout: !!product.cutout } : undefined)
@@ -42,6 +45,7 @@ function ProductFormInner({ product }: { product?: Product }) {
     if (!file) return
     try {
       setPhoto(await processPhoto(file))
+      void nameReader.read(file)
     } catch {
       toast('That photo couldn’t be opened. Try another one.')
     }
@@ -83,16 +87,17 @@ function ProductFormInner({ product }: { product?: Product }) {
           <span>Name</span>
           <input type="text" autoComplete="off" placeholder="As it’s written on the bottle" value={name} onChange={e => { setName(e.target.value); setErr(undefined) }} />
         </label>
+        <NameFromPhoto reading={nameReader.reading} name={name} onUse={n => { setName(n); setErr(undefined) }} group="pf-suggest" />
         <div className="field">
           <span>Photo <em>(optional)</em></span>
           <div className="row2">
-            <label className="btn btn-ghost" htmlFor="pf-camera"><Icon name="camera" />Take a photo</label>
-            <label className="btn btn-ghost" htmlFor="pf-library">Choose from photos</label>
+            <label className="btn btn-ghost" htmlFor="pf-camera" onClick={warmUpReader}><Icon name="camera" />Take a photo</label>
+            <label className="btn btn-ghost" htmlFor="pf-library" onClick={warmUpReader}>Choose from photos</label>
           </div>
           <input type="file" id="pf-camera" accept="image/*" capture="environment" className="sr" onChange={onPhoto} />
           <input type="file" id="pf-library" accept="image/*" className="sr" onChange={onPhoto} />
-          {photo && <button type="button" className="linkbtn np-lib" onClick={() => setPhoto(undefined)}>Remove the photo</button>}
-          <p className="hint">{photo?.cutout ? 'Cut-out found. It shows as a die-cut sticker.' : 'Photos stay on your phone.'}</p>
+          {photo && <button type="button" className="linkbtn np-lib" onClick={() => { setPhoto(undefined); nameReader.reset() }}>Remove the photo</button>}
+          <p className="hint">{photo?.cutout ? 'Cut-out found. It shows as a die-cut sticker.' : 'Take a photo of the front and we’ll read the name for you. Photos stay on your phone.'}</p>
         </div>
         <fieldset className="field">
           <legend>Category <em>(optional)</em></legend>

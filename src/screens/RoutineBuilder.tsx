@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { Icon } from '../components/Icon'
+import { NameFromPhoto, useNameReader } from '../components/NameFromPhoto'
 import { ProductPic } from '../components/ProductPic'
 import { useToast } from '../components/Toast'
 import { db } from '../db/db'
@@ -11,6 +12,7 @@ import { scheduleOf } from '../domain/describe'
 import type { Product, Rotation, Routine, Schedule, Tod } from '../domain/types'
 import { useProducts, useRoutines } from '../hooks/data'
 import { processPhoto } from '../lib/photo'
+import { warmUpReader } from '../lib/readName'
 
 const BUILT_IN_TAGS = ['exfoliation', 'recovery', 'retinoid', 'slugging']
 const EXAMPLE_NAME: Record<Tod, string> = { am: 'Acwell morning', pm: 'Exfoliating evening' }
@@ -74,6 +76,7 @@ function BuilderForm({ from, initialTod, editing, products, routines, schedules,
   const [days, setDays] = useState<number[]>(initial && initial.choice.kind !== 'everyday' ? initial.choice.weekdays : ALL_DAYS)
   const [withIds, setWithIds] = useState<string[]>(initial?.choice.kind === 'turns' ? initial.choice.withIds : plan ? others.map(r => r.id) : [])
   const [npName, setNpName] = useState('')
+  const nameReader = useNameReader(npName, setNpName)
   const [npPhoto, setNpPhoto] = useState<{ blob: Blob; cutout: boolean; url: string }>()
   const [err, setErr] = useState<string>()
   const [busy, setBusy] = useState(false)
@@ -100,7 +103,7 @@ function BuilderForm({ from, initialTod, editing, products, routines, schedules,
     try {
       const { blob, cutout } = await processPhoto(file)
       setNpPhoto({ blob, cutout, url: URL.createObjectURL(blob) })
-      document.getElementById('np-name')?.focus()
+      void nameReader.read(file)
     } catch {
       toast('That photo couldn’t be opened. Try another one.')
     }
@@ -117,6 +120,7 @@ function BuilderForm({ from, initialTod, editing, products, routines, schedules,
     setOrder(o => [...o, pid])
     setNpName('')
     setNpPhoto(undefined)
+    nameReader.reset()
     return pid
   }
 
@@ -231,7 +235,7 @@ function BuilderForm({ from, initialTod, editing, products, routines, schedules,
         <div className="field">
           <span>Add a new product</span>
           <div className="newprod">
-            <label className="np-photo" htmlFor="np-camera" aria-label="Take a photo">
+            <label className="np-photo" htmlFor="np-camera" aria-label="Take a photo" onClick={warmUpReader}>
               {npPhoto ? <img src={npPhoto.url} alt="" /> : <Icon name="camera" />}
             </label>
             <input type="file" id="np-camera" accept="image/*" capture="environment" className="sr" onChange={onPhoto} />
@@ -242,7 +246,8 @@ function BuilderForm({ from, initialTod, editing, products, routines, schedules,
             />
             <button type="button" className="btn btn-ghost" onClick={() => void addNew()}>Add</button>
           </div>
-          <label className="linkbtn np-lib" htmlFor="np-library">Or choose a photo you already have</label>
+          <NameFromPhoto reading={nameReader.reading} name={npName} onUse={setNpName} group="np-suggest" />
+          <label className="linkbtn np-lib" htmlFor="np-library" onClick={warmUpReader}>Or choose a photo you already have</label>
           <input type="file" id="np-library" accept="image/*" className="sr" onChange={onPhoto} />
         </div>
 
